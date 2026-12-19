@@ -1,6 +1,6 @@
 import type { Row, TableName } from '@/utils/sqlSchema'
 
-export type KakeiboListResponse<T> = {
+type KakeiboListResponse<T> = {
   contents: T[]
   totalCount: number
   limit: number
@@ -15,7 +15,6 @@ export type AssetCategory = Row<'asset_category'>
 export type AssetWithCategory = Row<'asset'>
 export type ExpenseCategory = Row<'expense_category'>
 export type PaymentMethod = Row<'payment_method'>
-export type Expense = Row<'expense'>
 export type IncomeCategory = Row<'income_category'>
 export type ExpenseCheckTemplate = Row<'expense_check_template'>
 

@@ -15,12 +15,11 @@ import {
 } from '@/utils/dashboardUtils'
 import { buildAssetSummary } from '@/utils/dashboardAggregates'
 import { annualStartMonth } from '@/settings/kakeiboSettings'
-import type { Expense } from '@/@types/dbTypes'
 
 export const getMcpServer = async (c: Context<Env>) => {
   const server = new McpServer({
     name: 'kakeibo MCP Server',
-    version: '0.0.1',
+    version: '0.0.1',     
   })
 
   server.registerTool(

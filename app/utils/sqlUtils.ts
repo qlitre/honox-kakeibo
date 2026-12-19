@@ -9,7 +9,7 @@ import {
 export type { TableName }
 
 /** WHERE に使える名前: テーブル自身のカラム、JOIN先のエイリアス、集計用の year_month */
-export type FilterField<T extends TableName> = Column<T> | JoinAlias<T> | 'year_month'
+type FilterField<T extends TableName> = Column<T> | JoinAlias<T> | 'year_month'
 
 const operators = {
   eq: '=',

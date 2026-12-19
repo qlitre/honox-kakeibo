@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import type { Expense, ExpenseCategory } from '@/@types/dbTypes'
 import {
   checkMonthlyExpenses,
   createItem,

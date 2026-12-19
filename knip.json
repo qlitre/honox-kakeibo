@@ -9,6 +9,9 @@
   "project": [
     "app/**/*.{ts,tsx}"
   ],
+  "ignore": [
+    "app/devShims/cloudflare-workers.ts"
+  ],
   "ignoreDependencies": [
     "firebase-auth-cloudflare-workers",
     "cloudflare"
