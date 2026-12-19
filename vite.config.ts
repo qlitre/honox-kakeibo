@@ -8,12 +8,12 @@ import { defineConfig } from 'vite'
 export default defineConfig(({ command }) => ({
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'app'),
+      '@': path.resolve(import.meta.dirname, 'app'),
       // `cloudflare:workers` はWorkersランタイム専用モジュールのため、
       // Node上で動くdevサーバーではスタブに差し替える（ビルド時はexternal扱い）
       ...(command === 'serve'
         ? {
-            'cloudflare:workers': path.resolve(__dirname, 'app/devShims/cloudflare-workers.ts'),
+            'cloudflare:workers': path.resolve(import.meta.dirname, 'app/devShims/cloudflare-workers.ts'),
           }
         : {}),
     },
