@@ -22,3 +22,21 @@ export const getYearMonth = (date: string = getTodayDate()): { year: number; mon
   if (!match) return getYearMonth()
   return { year: Number(match[1]), month: Number(match[2]) }
 }
+
+/**
+ * 資産の登録日（その月の1日）を返す。
+ * 資産は月末に入力することが多く、翌月1日付で登録する運用のため、
+ * 16日以降なら翌月1日、15日までなら当月1日（翌月初めに前月分を入力するケース）とする。
+ * @param date 基準日（yyyy-mm-dd）。省略時は日本時間の今日
+ */
+export const getAssetRegisterDate = (date: string = getTodayDate()): string => {
+  const { year, month } = getYearMonth(date)
+  const day = Number(date.slice(8, 10))
+  const next = day >= 16 ? month + 1 : month
+  const y = next > 12 ? year + 1 : year
+  const m = next > 12 ? 1 : next
+  return `${y}-${String(m).padStart(2, '0')}-01`
+}
+
+/** yyyy-mm-dd をその月の1日（yyyy-mm-01）にそろえる */
+export const toFirstOfMonth = (date: string): string => `${date.slice(0, 7)}-01`

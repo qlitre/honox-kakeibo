@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getTodayDate, getYearMonth } from '@/utils/dateUtils'
+import { getAssetRegisterDate, getTodayDate, getYearMonth, toFirstOfMonth } from '@/utils/dateUtils'
 
 describe('getTodayDate（日本時間の今日）', () => {
   beforeEach(() => vi.useFakeTimers())
@@ -33,5 +33,31 @@ describe('getYearMonth', () => {
   it('省略すると日本時間の今月', () => {
     vi.setSystemTime(new Date('2025-12-31T15:00:00Z')) // JST 2026/1/1 00:00
     expect(getYearMonth()).toEqual({ year: 2026, month: 1 })
+  })
+})
+
+describe('getAssetRegisterDate（資産の登録日は月初）', () => {
+  it.each([
+    ['2026-09-30', '2026-10-01'], // 月末 → 翌月1日
+    ['2026-09-16', '2026-10-01'], // 16日以降は翌月
+    ['2026-09-15', '2026-09-01'], // 15日までは当月
+    ['2026-10-01', '2026-10-01'], // 翌月1日に入力 → 当月1日
+    ['2026-12-31', '2027-01-01'], // 年またぎ
+  ])('%s → %s', (date, expected) => {
+    expect(getAssetRegisterDate(date)).toBe(expected)
+  })
+
+  it('省略すると日本時間の今日を基準にする', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-09-30T00:00:00Z')) // JST 9/30 9:00
+    expect(getAssetRegisterDate()).toBe('2026-10-01')
+    vi.useRealTimers()
+  })
+})
+
+describe('toFirstOfMonth', () => {
+  it('その月の1日にそろえる', () => {
+    expect(toFirstOfMonth('2026-09-30')).toBe('2026-09-01')
+    expect(toFirstOfMonth('2026-09-01')).toBe('2026-09-01')
   })
 })

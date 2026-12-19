@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import mcpApp from '@/routes/mcp'
-import { getTodayDate } from '@/utils/dateUtils'
+import { getAssetRegisterDate, getTodayDate } from '@/utils/dateUtils'
 import { count, insert, row, seedExpenseMasters } from '../../helpers/db'
 
 // OAuth（OAuthProvider）の手前にある MCP アプリへ直接 JSON-RPC を送って、ツールの挙動を検証する
@@ -129,5 +129,57 @@ describe('MCPツール', () => {
   it('get_assets は資産が無い月でも合計0で返す', async () => {
     const result = json(await callTool('get_assets', { year: 2026, month: 9 }))
     expect(result).toMatchObject({ total_amount: 0, categories: [] })
+  })
+
+  it('get_asset_categories は id・name・is_investment を返す', async () => {
+    await insert('asset_category', { name: '普通預金', is_investment: 0 })
+    await insert('asset_category', { name: '証券口座', is_investment: 1 })
+    expect(json(await callTool('get_asset_categories'))).toEqual([
+      { id: 1, name: '普通預金', is_investment: false },
+      { id: 2, name: '証券口座', is_investment: true },
+    ])
+  })
+
+  it('add_asset で資産を登録し、登録内容を返す', async () => {
+    const bank = await insert('asset_category', { name: '普通預金', is_investment: 0 })
+    const result = await callTool('add_asset', {
+      amount: 1_500_000,
+      asset_category_id: bank,
+      date: '2026-09-30',
+      description: '月末残高',
+    })
+    expect(json(result)).toMatchObject({
+      amount: 1_500_000,
+      category_name: '普通預金',
+      description: '月末残高',
+    })
+    expect(await row('asset', 1)).toMatchObject({ date: '2026-09-01', amount: 1_500_000 }) // 月初にそろえる
+  })
+
+  it('add_asset で日付・メモを省略すると、月初の登録日と空文字で登録する', async () => {
+    const bank = await insert('asset_category', { name: '普通預金', is_investment: 0 })
+    await callTool('add_asset', { amount: 100, asset_category_id: bank })
+    expect(await row('asset', 1)).toMatchObject({
+      date: getAssetRegisterDate(),
+      description: '',
+    })
+  })
+
+  it('add_asset は同月・同カテゴリが登録済みなら isError で、登録しない', async () => {
+    const bank = await insert('asset_category', { name: '普通預金', is_investment: 0 })
+    await insert('asset', { date: '2026-09-01', amount: 100, asset_category_id: bank })
+    const result = await callTool('add_asset', {
+      amount: 200,
+      asset_category_id: bank,
+      date: '2026-09-30',
+    })
+    expect(result.isError).toBe(true)
+    expect(await count('asset')).toBe(1)
+  })
+
+  it('add_asset で存在しないカテゴリは isError で、登録しない', async () => {
+    const result = await callTool('add_asset', { amount: 100, asset_category_id: 999 })
+    expect(result.isError).toBe(true)
+    expect(await count('asset')).toBe(0)
   })
 })

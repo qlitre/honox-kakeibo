@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception'
 import { Hono } from 'hono'
 import type { Env } from 'hono'
 import { createItem, fetchListWithFilter, fetchSimpleList } from '@/libs/dbService'
-import { getTodayDate, getYearMonth } from '@/utils/dateUtils'
+import { getAssetRegisterDate, getTodayDate, getYearMonth, toFirstOfMonth } from '@/utils/dateUtils'
 import {
   getPrevMonthYear,
   getPrevMonth,
@@ -13,6 +13,7 @@ import {
   getEndOfMonth,
   getAnnualStartYear,
 } from '@/utils/dashboardUtils'
+import { checkAssetCategoryDuplication } from '@/utils/assetValidation'
 import { buildAssetSummary } from '@/utils/dashboardAggregates'
 import { annualStartMonth } from '@/settings/kakeiboSettings'
 
@@ -161,6 +162,83 @@ export const getMcpServer = async (c: Context<Env>) => {
       }
       return {
         content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+      }
+    }
+  )
+
+  server.registerTool(
+    'get_asset_categories',
+    {
+      title: 'Get Asset Categories',
+      description:
+        '資産カテゴリの一覧を取得する。add_assetで指定するasset_category_idはここで確認できる。',
+    },
+    async () => {
+      const { contents } = await fetchSimpleList({
+        db: c.env.DB,
+        table: 'asset_category',
+      })
+      const categories = contents.map(({ id, name, is_investment }) => ({
+        id,
+        name,
+        is_investment: Boolean(is_investment),
+      }))
+      return {
+        content: [{ type: 'text', text: JSON.stringify(categories, null, 2) }],
+      }
+    }
+  )
+
+  server.registerTool(
+    'add_asset',
+    {
+      title: 'Add Asset',
+      description:
+        '資産（残高）を1件登録する。資産はカテゴリごとに月1件で、常にその月の1日付で登録される。日付を省略した場合は、日本時間の今日が16日以降なら翌月1日、15日までなら当月1日（月末に入力して翌月1日付にする運用）。日付を指定した場合もその月の1日にそろえる。同月に同カテゴリが登録済みの場合はエラーになる。',
+      inputSchema: z.object({
+        amount: z.number().int().describe('残高（円）'),
+        asset_category_id: z.number().int().positive().describe('資産カテゴリID'),
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, 'yyyy-mm-dd形式で指定してください')
+          .optional()
+          .describe('基準日（yyyy-mm-dd）。指定した月の1日付で登録される。省略時は上記ルール'),
+        description: z.string().optional().describe('メモ・内容'),
+      }),
+    },
+    async (params: {
+      amount: number
+      asset_category_id: number
+      date?: string
+      description?: string
+    }) => {
+      const { amount, asset_category_id, date, description } = params
+      const targetDate = date ? toFirstOfMonth(date) : getAssetRegisterDate()
+      const duplicated = await checkAssetCategoryDuplication({
+        db: c.env.DB,
+        date: targetDate,
+        assetCategoryId: asset_category_id,
+      })
+      if (duplicated) {
+        return {
+          isError: true,
+          content: [
+            { type: 'text', text: '同月に同カテゴリの資産が登録されています。登録しませんでした。' },
+          ],
+        }
+      }
+      const asset = await createItem({
+        db: c.env.DB,
+        table: 'asset',
+        data: {
+          date: targetDate,
+          amount,
+          asset_category_id,
+          description: description ?? '',
+        },
+      })
+      return {
+        content: [{ type: 'text', text: JSON.stringify(asset, null, 2) }],
       }
     }
   )
