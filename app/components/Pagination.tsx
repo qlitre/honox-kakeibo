@@ -4,13 +4,15 @@ type Props = {
   pageSize: number
   hrefPrefix: string
   currentPage?: number
-  query?: Record<string, string>
+  query?: Record<string, string | undefined>
 }
 
 export const Pagination: FC<Props> = ({ pageSize, hrefPrefix, query, currentPage = 1 }) => {
   const getPath = (p: number) => {
     if (!query) return `${hrefPrefix}?page=${p}`
-    const queryString = new URLSearchParams(query)
+    const queryString = new URLSearchParams(
+      Object.entries(query).filter((e): e is [string, string] => e[1] !== undefined)
+    )
     queryString.set('page', p.toString())
     return `${hrefPrefix}?${queryString.toString()}`
   }
