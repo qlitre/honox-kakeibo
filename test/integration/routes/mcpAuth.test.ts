@@ -108,16 +108,19 @@ async function expectNoLeak(res: Response) {
 }
 
 describe('/mcp は未認証では使えない', () => {
-  it.each(['POST', 'GET', 'DELETE'])('トークンなしの %s は 401（WWW-Authenticate 付き）', async (method) => {
-    const res = await request('/mcp', {
-      method,
-      headers: { Accept: 'application/json, text/event-stream' },
-      ...(method === 'POST' ? { body: rpc('tools/list') } : {}),
-    })
-    expect(res.status).toBe(401)
-    expect(res.headers.get('WWW-Authenticate')).toMatch(/^Bearer/)
-    await expectNoLeak(res)
-  })
+  it.each(['POST', 'GET', 'DELETE'])(
+    'トークンなしの %s は 401（WWW-Authenticate 付き）',
+    async (method) => {
+      const res = await request('/mcp', {
+        method,
+        headers: { Accept: 'application/json, text/event-stream' },
+        ...(method === 'POST' ? { body: rpc('tools/list') } : {}),
+      })
+      expect(res.status).toBe(401)
+      expect(res.headers.get('WWW-Authenticate')).toMatch(/^Bearer/)
+      await expectNoLeak(res)
+    }
+  )
 
   it('資産取得（get_assets）もトークンなしでは 401 で、データを返さない', async () => {
     await insert('asset_category', { name: '普通預金', is_investment: 0 })
@@ -484,7 +487,11 @@ describe('OAuth のトークン発行', () => {
     vi.setSystemTime(Date.now() + 31 * 24 * 3600 * 1000)
     const res = await request(
       '/oauth/token',
-      form({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId })
+      form({
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+        client_id: clientId,
+      })
     )
     expect(res.status).toBe(400)
   })
