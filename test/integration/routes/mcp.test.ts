@@ -100,6 +100,43 @@ describe('MCPツール', () => {
     expect(result.isError).toBe(true)
     expect(await count('expense')).toBe(0)
   })
+  it('get_income_categories は id と name だけを返す', async () => {
+    await insert('income_category', { name: '給与' })
+    await insert('income_category', { name: '副業' })
+    expect(json(await callTool('get_income_categories'))).toEqual([
+      { id: 1, name: '給与' },
+      { id: 2, name: '副業' },
+    ])
+  })
+
+  it('add_income で収入を登録し、登録内容を返す', async () => {
+    const salary = await insert('income_category', { name: '給与' })
+    const result = await callTool('add_income', {
+      amount: 300_000,
+      income_category_id: salary,
+      date: '2026-09-25',
+      description: '9月分',
+    })
+    expect(json(result)).toMatchObject({
+      amount: 300_000,
+      category_name: '給与',
+      description: '9月分',
+    })
+    expect(await row('income', 1)).toMatchObject({ date: '2026-09-25', amount: 300_000 })
+  })
+
+  it('add_income で日付・メモを省略すると、今日（JST）と空文字で登録する', async () => {
+    const salary = await insert('income_category', { name: '給与' })
+    await callTool('add_income', { amount: 100, income_category_id: salary })
+    expect(await row('income', 1)).toMatchObject({ date: getTodayDate(), description: '' })
+  })
+
+  it('add_income で存在しないカテゴリは isError で、登録しない', async () => {
+    const result = await callTool('add_income', { amount: 100, income_category_id: 999 })
+    expect(result.isError).toBe(true)
+    expect(await count('income')).toBe(0)
+  })
+
   it('get_assets_summary で指定月のカテゴリ別資産・合計・前月比・年初比を返す', async () => {
     const bank = await insert('asset_category', { name: '普通預金', is_investment: 0 })
     const invest = await insert('asset_category', { name: '証券口座', is_investment: 1 })

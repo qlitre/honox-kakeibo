@@ -106,6 +106,64 @@ export const getMcpServer = async (c: Context<Env>) => {
   )
 
   server.registerTool(
+    'add_income',
+    {
+      title: 'Add Income',
+      description: '収入を1件登録する。日付を省略した場合は日本時間の今日日付で登録される。',
+      inputSchema: z.object({
+        amount: z.number().int().positive().describe('金額（円）'),
+        income_category_id: z.number().int().positive().describe('収入カテゴリID'),
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, 'yyyy-mm-dd形式で指定してください')
+          .optional()
+          .describe('入金日（yyyy-mm-dd）。省略時は今日'),
+        description: z.string().optional().describe('メモ・内容'),
+      }),
+    },
+    async (params: {
+      amount: number
+      income_category_id: number
+      date?: string
+      description?: string
+    }) => {
+      const { amount, income_category_id, date, description } = params
+      const income = await createItem({
+        db: c.env.DB,
+        table: 'income',
+        data: {
+          date: date ?? getTodayDate(),
+          amount,
+          income_category_id,
+          description: description ?? '',
+        },
+      })
+      return {
+        content: [{ type: 'text', text: JSON.stringify(income, null, 2) }],
+      }
+    }
+  )
+
+  server.registerTool(
+    'get_income_categories',
+    {
+      title: 'Get Income Categories',
+      description:
+        '収入カテゴリの一覧を取得する。add_incomeで指定するincome_category_idはここで確認できる。',
+    },
+    async () => {
+      const { contents } = await fetchSimpleList({
+        db: c.env.DB,
+        table: 'income_category',
+      })
+      const categories = contents.map(({ id, name }) => ({ id, name }))
+      return {
+        content: [{ type: 'text', text: JSON.stringify(categories, null, 2) }],
+      }
+    }
+  )
+
+  server.registerTool(
     'get_assets_summary',
     {
       title: 'Get Assets',
