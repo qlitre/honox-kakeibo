@@ -166,7 +166,7 @@ export const getMcpServer = async (c: Context<Env>) => {
   server.registerTool(
     'get_assets_summary',
     {
-      title: 'Get Assets',
+      title: 'Get Assets Summary',
       description:
         '指定月の資産状況を取得する。カテゴリ別の金額、合計、前月比・年初比の増減を返す。年月を省略した場合は日本時間の今月。',
       inputSchema: z.object({
