@@ -16,11 +16,12 @@ import {
 import { checkAssetCategoryDuplication } from '@/utils/assetValidation'
 import { buildAssetSummary } from '@/utils/dashboardAggregates'
 import { annualStartMonth } from '@/settings/kakeiboSettings'
+import type { Filter } from '@/utils/sqlUtils'
 
 export const getMcpServer = async (c: Context<Env>) => {
   const server = new McpServer({
     name: 'kakeibo MCP Server',
-    version: '0.0.1',     
+    version: '0.0.1',
   })
 
   server.registerTool(
@@ -105,13 +106,19 @@ export const getMcpServer = async (c: Context<Env>) => {
   )
 
   server.registerTool(
-    'get_assets',
+    'get_assets_summary',
     {
       title: 'Get Assets',
       description:
         '指定月の資産状況を取得する。カテゴリ別の金額、合計、前月比・年初比の増減を返す。年月を省略した場合は日本時間の今月。',
       inputSchema: z.object({
-        year: z.number().int().min(2000).max(2100).optional().describe('年（例: 2026）。省略時は今年'),
+        year: z
+          .number()
+          .int()
+          .min(2000)
+          .max(2100)
+          .optional()
+          .describe('年（例: 2026）。省略時は今年'),
         month: z.number().int().min(1).max(12).optional().describe('月（1〜12）。省略時は今月'),
       }),
     },
@@ -223,7 +230,10 @@ export const getMcpServer = async (c: Context<Env>) => {
         return {
           isError: true,
           content: [
-            { type: 'text', text: '同月に同カテゴリの資産が登録されています。登録しませんでした。' },
+            {
+              type: 'text',
+              text: '同月に同カテゴリの資産が登録されています。登録しませんでした。',
+            },
           ],
         }
       }
@@ -242,7 +252,50 @@ export const getMcpServer = async (c: Context<Env>) => {
       }
     }
   )
+  server.registerTool(
+    'get_assets',
+    {
+      title: 'Get Assets',
+      description: '指定月の資産状況を取得する。',
+      inputSchema: z.object({
+        year: z
+          .number()
+          .int()
+          .min(2000)
+          .max(2100)
+          .optional()
+          .describe('年（例: 2026）。省略時は今年'),
+        month: z.number().int().min(1).max(12).optional().describe('月（1〜12）。省略時は今月'),
+        asset_category_id: z.number().int().positive().optional().describe('資産カテゴリID'),
+      }),
+    },
+    async (params: { year?: number; month?: number; asset_category_id?: number }) => {
+      const today = getYearMonth()
+      const year = params.year ?? today.year
+      const month = params.month ?? today.month
+      const categoryId = params.asset_category_id
+      const db = c.env.DB
+      const filters: Filter<'asset'>[] = [
+        { field: 'date', op: 'gte', value: getBeginningOfMonth(year, month) },
+        { field: 'date', op: 'lte', value: getEndOfMonth(year, month) },
+      ]
+      if (categoryId) {
+        filters.push({ field: 'asset_category_id', op: 'eq', value: categoryId })
+      }
+      // その月に登録された資産（カテゴリごとに月1件）
+      const { contents } = await fetchListWithFilter({
+        db,
+        table: 'asset',
+        filters: filters,
+        limit: 100,
+        offset: 0,
+      })
 
+      return {
+        content: [{ type: 'text', text: JSON.stringify(contents, null, 2) }],
+      }
+    }
+  )
   return server
 }
 

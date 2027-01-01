@@ -100,7 +100,7 @@ describe('MCPツール', () => {
     expect(result.isError).toBe(true)
     expect(await count('expense')).toBe(0)
   })
-  it('get_assets で指定月のカテゴリ別資産・合計・前月比・年初比を返す', async () => {
+  it('get_assets_summary で指定月のカテゴリ別資産・合計・前月比・年初比を返す', async () => {
     const bank = await insert('asset_category', { name: '普通預金', is_investment: 0 })
     const invest = await insert('asset_category', { name: '証券口座', is_investment: 1 })
     await insert('asset', { date: '2026-01-31', amount: 1_000_000, asset_category_id: bank })
@@ -108,7 +108,7 @@ describe('MCPツール', () => {
     await insert('asset', { date: '2026-09-30', amount: 1_500_000, asset_category_id: bank })
     await insert('asset', { date: '2026-09-30', amount: 500_000, asset_category_id: invest })
 
-    const result = json(await callTool('get_assets', { year: 2026, month: 9 }))
+    const result = json(await callTool('get_assets_summary', { year: 2026, month: 9 }))
     expect(result).toMatchObject({
       year: 2026,
       month: 9,
@@ -126,9 +126,30 @@ describe('MCPツール', () => {
     )
   })
 
-  it('get_assets は資産が無い月でも合計0で返す', async () => {
-    const result = json(await callTool('get_assets', { year: 2026, month: 9 }))
+  it('get_assets_summary は資産が無い月でも合計0で返す', async () => {
+    const result = json(await callTool('get_assets_summary', { year: 2026, month: 9 }))
     expect(result).toMatchObject({ total_amount: 0, categories: [] })
+  })
+
+  it('get_assets は指定月の明細をメモ付きで返し、カテゴリIDで絞り込める', async () => {
+    const bank = await insert('asset_category', { name: '普通預金', is_investment: 0 })
+    const invest = await insert('asset_category', { name: '証券口座', is_investment: 1 })
+    await insert('asset', { date: '2026-08-01', amount: 100, asset_category_id: bank })
+    await insert('asset', {
+      date: '2026-09-01',
+      amount: 200,
+      asset_category_id: bank,
+      description: '残高メモ',
+    })
+    await insert('asset', { date: '2026-09-01', amount: 300, asset_category_id: invest })
+
+    const all = json(await callTool('get_assets', { year: 2026, month: 9 }))
+    expect(all).toHaveLength(2)
+
+    const filtered = json(
+      await callTool('get_assets', { year: 2026, month: 9, asset_category_id: bank })
+    )
+    expect(filtered).toEqual([expect.objectContaining({ amount: 200, description: '残高メモ' })])
   })
 
   it('get_asset_categories は id・name・is_investment を返す', async () => {
